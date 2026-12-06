@@ -4,11 +4,15 @@ name: Release
 # Walnut Agent release pipeline.
 #
 # IMPORTANT: this workflow must live in the GitHub repo (walnutai-labs/Walnut-Agent).
-# The source of truth is self-hosted GitLab; each runner clones it at build time,
-# so nothing is committed to GitHub except the release + docs + this file.
+# The source of truth is self-hosted GitLab, which only answers allowlisted IPs,
+# so GitHub runners cannot clone it. A Jenkins job (which can reach GitLab) packs
+# the tag into a one-commit snapshot, puts it in a private S3 bucket that empties
+# itself within a day or two, and starts this workflow. Each runner fetches that
+# snapshot, so nothing is committed to GitHub except the release + docs + this file.
 #
-# Trigger: Actions -> Release -> Run workflow -> enter the tag (already pushed to
-# GitLab), e.g. v0.5.0 (prod) or v0.5.0-qa.1 / v0.5.0-dev.3 (pre-release / internal).
+# Trigger: run the Jenkins job with the tag (already pushed to GitLab), e.g.
+# v0.5.0 (prod) or v0.5.0-qa.1 / v0.5.0-dev.3 (pre-release / internal). Starting
+# this workflow by hand only works while that tag's snapshot is still in the bucket.
 # Tags with a "-suffix" are published as GitHub pre-releases, so the prod
 # auto-updater (which reads /releases/latest) never sees them.
 #
@@ -22,10 +26,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Git tag to build (must already exist in GitLab). e.g. v0.5.0 or v0.5.0-qa.1"
+        description: "Git tag to build (its snapshot must already be in the source bucket). e.g. v0.5.0 or v0.5.0-qa.1"
         required: true
 
-# Needed for gh release create/upload with the default GITHUB_TOKEN
+# contents: gh release create/upload with the default GITHUB_TOKEN
 permissions:
   contents: write
 
@@ -54,13 +58,20 @@ jobs:
     needs: create-release
     runs-on: windows-latest
     steps:
-      - name: Clone source from GitLab at tag
+      - name: Fetch source snapshot for the tag
         shell: bash
         env:
-          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          SOURCE_BUCKET: ${{ secrets.AGENT_SOURCE_BUCKET }}
+          # Read-only key for the source folder. It is given to this step only, so
+          # the dependency installs and build scripts that follow never see it.
+          AWS_ACCESS_KEY_ID: ${{ secrets.AGENT_SOURCE_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AGENT_SOURCE_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-south-1
         run: |
-          git clone --depth 1 --branch "${{ github.event.inputs.tag }}" \
-            "https://oauth2:${GITLAB_TOKEN}@gitlab.devopsark.com/walnut/walnut-agent.git" src
+          aws s3 cp "s3://${SOURCE_BUCKET}/walnut-agent/${TAG}.bundle" src.bundle --only-show-errors
+          git clone --branch "$TAG" src.bundle src
+          rm src.bundle
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -109,12 +120,19 @@ jobs:
     needs: create-release
     runs-on: macos-26        # Apple Silicon — native arm64 build (macos-14 retired Nov 2, 2026)
     steps:
-      - name: Clone source from GitLab at tag
+      - name: Fetch source snapshot for the tag
         env:
-          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          SOURCE_BUCKET: ${{ secrets.AGENT_SOURCE_BUCKET }}
+          # Read-only key for the source folder. It is given to this step only, so
+          # the dependency installs and build scripts that follow never see it.
+          AWS_ACCESS_KEY_ID: ${{ secrets.AGENT_SOURCE_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AGENT_SOURCE_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-south-1
         run: |
-          git clone --depth 1 --branch "${{ github.event.inputs.tag }}" \
-            "https://oauth2:${GITLAB_TOKEN}@gitlab.devopsark.com/walnut/walnut-agent.git" src
+          aws s3 cp "s3://${SOURCE_BUCKET}/walnut-agent/${TAG}.bundle" src.bundle --only-show-errors
+          git clone --branch "$TAG" src.bundle src
+          rm src.bundle
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -382,12 +400,19 @@ jobs:
     runs-on: macos-15-intel  # Intel — native x64 build (macos-13 was retired Dec 2025;
                              # macos-15-intel is the last Intel image, available until Aug 2027)
     steps:
-      - name: Clone source from GitLab at tag
+      - name: Fetch source snapshot for the tag
         env:
-          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+          SOURCE_BUCKET: ${{ secrets.AGENT_SOURCE_BUCKET }}
+          # Read-only key for the source folder. It is given to this step only, so
+          # the dependency installs and build scripts that follow never see it.
+          AWS_ACCESS_KEY_ID: ${{ secrets.AGENT_SOURCE_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AGENT_SOURCE_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ap-south-1
         run: |
-          git clone --depth 1 --branch "${{ github.event.inputs.tag }}" \
-            "https://oauth2:${GITLAB_TOKEN}@gitlab.devopsark.com/walnut/walnut-agent.git" src
+          aws s3 cp "s3://${SOURCE_BUCKET}/walnut-agent/${TAG}.bundle" src.bundle --only-show-errors
+          git clone --branch "$TAG" src.bundle src
+          rm src.bundle
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
