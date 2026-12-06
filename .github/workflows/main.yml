@@ -58,16 +58,22 @@ jobs:
     needs: create-release
     runs-on: windows-latest
     steps:
+      # Plain git clone, not actions/checkout: the agent tree holds a nested-repo
+      # entry with no .gitmodules line, which makes the checkout action fail.
       - name: Fetch source snapshot for the tag
-        uses: actions/checkout@v4
-        with:
-          repository: walnutai-labs/walnut-agent-src
-          ref: refs/tags/${{ github.event.inputs.tag }}
-          path: src
-          # Read-only token for the snapshot repo. Not kept after this step, so
-          # the dependency installs and build scripts that follow never see it.
-          token: ${{ secrets.AGENT_SOURCE_TOKEN }}
-          persist-credentials: false
+        shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+          # Read-only token for the snapshot repo. The helper hands it to git for
+          # this one command; it is not written to the clone, so the dependency
+          # installs and build scripts that follow never see it.
+          SOURCE_TOKEN: ${{ secrets.AGENT_SOURCE_TOKEN }}
+        run: |
+          git -c advice.detachedHead=false \
+              -c credential.helper= \
+              -c credential.helper='!f() { echo "username=x-access-token"; echo "password=$SOURCE_TOKEN"; }; f' \
+              clone --quiet --depth 1 --branch "$TAG" \
+              https://github.com/walnutai-labs/walnut-agent-src.git src
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -116,16 +122,22 @@ jobs:
     needs: create-release
     runs-on: macos-26        # Apple Silicon — native arm64 build (macos-14 retired Nov 2, 2026)
     steps:
+      # Plain git clone, not actions/checkout: the agent tree holds a nested-repo
+      # entry with no .gitmodules line, which makes the checkout action fail.
       - name: Fetch source snapshot for the tag
-        uses: actions/checkout@v4
-        with:
-          repository: walnutai-labs/walnut-agent-src
-          ref: refs/tags/${{ github.event.inputs.tag }}
-          path: src
-          # Read-only token for the snapshot repo. Not kept after this step, so
-          # the dependency installs and build scripts that follow never see it.
-          token: ${{ secrets.AGENT_SOURCE_TOKEN }}
-          persist-credentials: false
+        shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+          # Read-only token for the snapshot repo. The helper hands it to git for
+          # this one command; it is not written to the clone, so the dependency
+          # installs and build scripts that follow never see it.
+          SOURCE_TOKEN: ${{ secrets.AGENT_SOURCE_TOKEN }}
+        run: |
+          git -c advice.detachedHead=false \
+              -c credential.helper= \
+              -c credential.helper='!f() { echo "username=x-access-token"; echo "password=$SOURCE_TOKEN"; }; f' \
+              clone --quiet --depth 1 --branch "$TAG" \
+              https://github.com/walnutai-labs/walnut-agent-src.git src
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -393,16 +405,22 @@ jobs:
     runs-on: macos-15-intel  # Intel — native x64 build (macos-13 was retired Dec 2025;
                              # macos-15-intel is the last Intel image, available until Aug 2027)
     steps:
+      # Plain git clone, not actions/checkout: the agent tree holds a nested-repo
+      # entry with no .gitmodules line, which makes the checkout action fail.
       - name: Fetch source snapshot for the tag
-        uses: actions/checkout@v4
-        with:
-          repository: walnutai-labs/walnut-agent-src
-          ref: refs/tags/${{ github.event.inputs.tag }}
-          path: src
-          # Read-only token for the snapshot repo. Not kept after this step, so
-          # the dependency installs and build scripts that follow never see it.
-          token: ${{ secrets.AGENT_SOURCE_TOKEN }}
-          persist-credentials: false
+        shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+          # Read-only token for the snapshot repo. The helper hands it to git for
+          # this one command; it is not written to the clone, so the dependency
+          # installs and build scripts that follow never see it.
+          SOURCE_TOKEN: ${{ secrets.AGENT_SOURCE_TOKEN }}
+        run: |
+          git -c advice.detachedHead=false \
+              -c credential.helper= \
+              -c credential.helper='!f() { echo "username=x-access-token"; echo "password=$SOURCE_TOKEN"; }; f' \
+              clone --quiet --depth 1 --branch "$TAG" \
+              https://github.com/walnutai-labs/walnut-agent-src.git src
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
